@@ -20,8 +20,7 @@ Class {
 	#superclass : 'Object',
 	#instVars : [
 		'dispatcher',
-		'server',
-		'sourceFileType'
+		'server'
 	],
 	#category : 'FAST-Parsing-API',
 	#package : 'FAST-Parsing-API'
@@ -59,34 +58,35 @@ Server >> dispatcher: anObject [
 { #category : 'public' }
 Server >> handleParseFullRequest: aRequest [
 
-	| postData dict nbSourceCode |
+	| postData dict nbSourceCode sourceFileType |
 	postData := aRequest entity contents.
 	dict := (NeoJSONReader on: postData readStream) next.
 
-	sourceFileType := dict at: 'source_type' ifAbsent: [ sourceFileType := 'script' ].
+	sourceFileType := dict at: 'source_type' ifAbsent: [ 'script' ].
 
 	"Should handle ifAbsent"
 	nbSourceCode := dict at: 'source' ifAbsent: [ ^ Error new signal: 'notebook source is missing in the request' ].
 
 
-	^ FastParsingService parseFromSource: nbSourceCode fileType: sourceFileType
+	^ FastParsingService parseFromSource: nbSourceCode withFileType: sourceFileType
 ]
 
 { #category : 'public' }
 Server >> handleParseRequest: aRequest [
 	"Handles the /parse request and returns invocations (calls and imports)"
 
-	| postData dict nbSourceCode |
+	| postData dict nbSourceCode importsSousGraphs sourceFileType |
 	postData := aRequest entity contents.
 	dict := (NeoJSONReader on: postData readStream) next.
 
-	sourceFileType := dict at: 'source_type' ifAbsent: [ sourceFileType := 'script' ].
+	sourceFileType := dict at: 'source_type' ifAbsent: [ 'script' ].
 
 	"Should handle ifAbsent"
 	nbSourceCode := dict at: 'source' ifAbsent: [ ^ Error new signal: 'notebook source is missing in the request' ].
 
+	importsSousGraphs := FastParsingService parseInvocationFromSource: nbSourceCode withFileType: sourceFileType.
 
-	^ FastParsingService parseInvocationFromSource: nbSourceCode fileType: sourceFileType
+	^ NeoJSONWriter toString: importsSousGraphs
 ]
 
 { #category : 'initialization' }
@@ -98,13 +98,13 @@ Server >> registerRoutes [
 			| res |
 			res := self handleParseRequest: request.
 			response
-				entity: (ZnEntity json: res importsSousGraphs);
+				entity: (ZnEntity json: res);
 				"This should return json sous grpahs"yourself ].
 	dispatcher map: '/parse/full' to: [ :request :response |
 			| res |
 			res := self handleParseFullRequest: request.
 			response
-				entity: (ZnEntity with: res jsonModel type: ZnMimeType applicationJson);
+				entity: (ZnEntity with: res type: ZnMimeType applicationJson);
 				yourself ]
 ]
 

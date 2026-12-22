@@ -4,123 +4,50 @@ Parse python source code (from script or notebook) and return its FAST model.
 Class {
 	#name : 'FastParsingService',
 	#superclass : 'Object',
-	#instVars : [
-		'source',
-		'model',
-		'importsSousGraphs',
-		'jsonModel',
-		'sourceFileType'
-	],
 	#category : 'FAST-Parsing-API',
 	#package : 'FAST-Parsing-API'
 }
 
-{ #category : 'parsing' }
-FastParsingService class >> parseFromSource: nbSourceCode fileType: aSourceFileType [
+{ #category : 'private utils' }
+FastParsingService class >> convertNotebook2ScriptFromSourceCode: aSourceCode withFileType: aFileType [
+	"Converts a notebook source code into a script one (except if it is already a script source code)"
 
-^ self new
-		  source: nbSourceCode;
-		  sourceFileType: aSourceFileType; 
-		  convertNotebook2Script;
-		  parse;
-		  yourself
-]
-
-{ #category : 'parsing' }
-FastParsingService class >> parseInvocationFromSource: nbSourceCode fileType: sourceFileType [
-
-^ self new
-		  source: nbSourceCode;
-		  sourceFileType: sourceFileType; 
-		  convertNotebook2Script;	
-		  parseInvocation;
-		  yourself
+	aFileType = 'notebook'
+		ifTrue: [ ^ Notebook2Script convertSource: aSourceCode ]
+		ifFalse: [ ^ aSourceCode ]
 ]
 
 { #category : 'private utils' }
-FastParsingService >> convertNotebook2Script [
-
-	sourceFileType = 'notebook' ifTrue: [ source := (Notebook2Script convertSource: source) source. ].
-]
-
-{ #category : 'private utils' }
-FastParsingService >> endLineNumber: aFastEntity [ 
+FastParsingService class >> endLineNumber: aFastEntity [ 
 
 	^ aFastEntity sourceText lineNumberCorrespondingToIndex: (aFastEntity endPos)
 ]
 
-{ #category : 'accessing' }
-FastParsingService >> importsSousGraphs [
-
-	^ importsSousGraphs
-]
-
-{ #category : 'accessing' }
-FastParsingService >> importsSousGraphs: anObject [
-
-	importsSousGraphs := anObject
-]
-
-{ #category : 'accessing' }
-FastParsingService >> jsonModel [
-
-	^jsonModel
-]
-
-{ #category : 'accessing' }
-FastParsingService >> jsonModel: anObject [
-
-	jsonModel := anObject
-]
-
 { #category : 'parsing' }
-FastParsingService >> parse [
+FastParsingService class >> parseFromSource: aSourceCode withFileType: aFileType [
 	"Parses the source code and export the parsed model as JSON"
 
-	model := FASTPythonImporter parse: source.
-	jsonModel := model exportAsJSONWithDerived
+	| model |
+	model := FASTPythonImporter parse: (self convertNotebook2ScriptFromSourceCode: aSourceCode withFileType: aFileType).
+	^ model exportAsJSONWithDerived
 ]
 
 { #category : 'parsing' }
-FastParsingService >> parseInvocation [
+FastParsingService class >> parseInvocationFromSource: aSourceCode withFileType: aFileType [
 	"Parses the source code and extracts imports and calls from the parsed model"
 
-	| imports calls |
-	model := FASTPythonImporter parse: source.
+	| imports calls model |
+	model := FASTPythonImporter parse: (self convertNotebook2ScriptFromSourceCode: aSourceCode withFileType: aFileType).
 	"Methond should not be named parse invocation since we will also return import statments"
 
 	imports := (FQTypeQuery types: { FASTPyImportStatement }) executeOn: model.
 	calls := (FQTypeQuery types: { FASTPyCall }) executeOn: model.
 
-	self sousGraphsFromimports: imports AndInvocation: calls
-]
-
-{ #category : 'accessing' }
-FastParsingService >> source [
-
-	^ source
-]
-
-{ #category : 'accessing' }
-FastParsingService >> source: aSourceCode [
-
-	source := aSourceCode
-]
-
-{ #category : 'accessing' }
-FastParsingService >> sourceFileType [
-
-	^ sourceFileType
-]
-
-{ #category : 'accessing' }
-FastParsingService >> sourceFileType: aSourceFileType [
-
-	sourceFileType := aSourceFileType
+	^ self sousGraphsFromimports: imports andInvocation: calls
 ]
 
 { #category : 'private utils' }
-FastParsingService >> sousGraphsFromimports: imports AndInvocation: calls [
+FastParsingService class >> sousGraphsFromimports: imports andInvocation: calls [
 
 	| jsonImport jsonCalls |
 	jsonImport := imports asCollection collect: [ :import |
@@ -158,12 +85,11 @@ FastParsingService >> sousGraphsFromimports: imports AndInvocation: calls [
 				             yourself ].
 
 	jsonImport addAll: jsonCalls.
-	jsonImport sort: [ :first :second | (first at: 'cursor' at: 'start') < (second at: 'cursor' at: 'start') ].
-	importsSousGraphs := NeoJSONWriter toString: jsonImport "Bouger ça dans la classe serveur"
+	^ jsonImport sort: [ :first :second | (first at: 'cursor' at: 'start') < (second at: 'cursor' at: 'start') ]
 ]
 
 { #category : 'private utils' }
-FastParsingService >> startLineNumber: aFastEntity [ 
+FastParsingService class >> startLineNumber: aFastEntity [
 
-	^ aFastEntity sourceText lineNumberCorrespondingToIndex: (aFastEntity startPos)
+	^ aFastEntity sourceText lineNumberCorrespondingToIndex: aFastEntity startPos
 ]
