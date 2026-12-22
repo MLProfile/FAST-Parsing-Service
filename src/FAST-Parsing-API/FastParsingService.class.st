@@ -1,3 +1,6 @@
+"
+Parse python source code (from script or notebook) and return its FAST model.
+"
 Class {
 	#name : 'FastParsingService',
 	#superclass : 'Object',
@@ -13,16 +16,7 @@ Class {
 }
 
 { #category : 'parsing' }
-FastParsingService class >> parseFromSource: nbSourceCode [
-
-^ self new
-		  source: nbSourceCode;
-		  parse;
-		  yourself
-]
-
-{ #category : 'parsing' }
-FastParsingService class >> parseFromSource: nbSourceCode Type: aSourceFileType [
+FastParsingService class >> parseFromSource: nbSourceCode fileType: aSourceFileType [
 
 ^ self new
 		  source: nbSourceCode;
@@ -33,16 +27,7 @@ FastParsingService class >> parseFromSource: nbSourceCode Type: aSourceFileType 
 ]
 
 { #category : 'parsing' }
-FastParsingService class >> parseInvocationFromSource: nbSourceCode [
-
-^ self new
-		  source: nbSourceCode;
-		  parseInvocation;
-		  yourself
-]
-
-{ #category : 'parsing' }
-FastParsingService class >> parseInvocationFromSource: nbSourceCode Type: sourceFileType [
+FastParsingService class >> parseInvocationFromSource: nbSourceCode fileType: sourceFileType [
 
 ^ self new
 		  source: nbSourceCode;
@@ -52,13 +37,13 @@ FastParsingService class >> parseInvocationFromSource: nbSourceCode Type: source
 		  yourself
 ]
 
-{ #category : 'as yet unclassified' }
+{ #category : 'private utils' }
 FastParsingService >> convertNotebook2Script [
 
 	sourceFileType = 'notebook' ifTrue: [ source := (Notebook2Script convertSource: source) source. ].
 ]
 
-{ #category : 'as yet unclassified' }
+{ #category : 'private utils' }
 FastParsingService >> endLineNumber: aFastEntity [ 
 
 	^ aFastEntity sourceText lineNumberCorrespondingToIndex: (aFastEntity endPos)
@@ -90,89 +75,94 @@ FastParsingService >> jsonModel: anObject [
 
 { #category : 'parsing' }
 FastParsingService >> parse [
+	"Parses the source code and export the parsed model as JSON"
 
- model:=	FASTPythonImporter parse: source.
- jsonModel := model exportAsJSONWithDerived
- 
- 
-
-
-
+	model := FASTPythonImporter parse: source.
+	jsonModel := model exportAsJSONWithDerived
 ]
 
 { #category : 'parsing' }
 FastParsingService >> parseInvocation [
+	"Parses the source code and extracts imports and calls from the parsed model"
 
- | imports calls |
+	| imports calls |
+	model := FASTPythonImporter parse: source.
+	"Methond should not be named parse invocation since we will also return import statments"
 
- model:=	FASTPythonImporter parse: source.
- "Methond should not be named parse invocation since we will also return import statments"
+	imports := (FQTypeQuery types: { FASTPyImportStatement }) executeOn: model.
+	calls := (FQTypeQuery types: { FASTPyCall }) executeOn: model.
 
- imports:= (FQTypeQuery types: { FASTPyImportStatement }) executeOn: model.
- calls:= (FQTypeQuery types: { FASTPyCall }) executeOn: model.
-
- self sousGraphsFromimports: imports AndInvocation: calls. 
-
-
-
+	self sousGraphsFromimports: imports AndInvocation: calls
 ]
 
 { #category : 'accessing' }
 FastParsingService >> source [
 
-    ^source
+	^ source
 ]
 
 { #category : 'accessing' }
 FastParsingService >> source: aSourceCode [
 
-    source:= aSourceCode 
+	source := aSourceCode
 ]
 
 { #category : 'accessing' }
 FastParsingService >> sourceFileType [
 
-	^sourceFileType 
+	^ sourceFileType
 ]
 
 { #category : 'accessing' }
 FastParsingService >> sourceFileType: aSourceFileType [
 
-	sourceFileType := aSourceFileType 
+	sourceFileType := aSourceFileType
 ]
 
-{ #category : 'as yet unclassified' }
-FastParsingService >> sousGraphsFromimports: imports AndInvocation: calls [ 
-	
+{ #category : 'private utils' }
+FastParsingService >> sousGraphsFromimports: imports AndInvocation: calls [
+
 	| jsonImport jsonCalls |
-	jsonImport := imports asCollection collect: [ :import | 
-        Dictionary new
-            at: 'id'           put: UUID new asString; 
-            at: 'library'      put: '';
-            at: 'function'     put: '';
-				at: 'line' put: (Dictionary new at: 'start' put: (self startLineNumber: import); at: 'end' put: (self endLineNumber: import); yourself);
-				at: 'cursor' put: (Dictionary new at: 'start' put: import startPos; at: 'end' put: import endPos; yourself);
-            at: 'source'       put: import sourceCode;
-            at: 'step_name'    put: 'Library Loading';
-            yourself ].
+	jsonImport := imports asCollection collect: [ :import |
+			              Dictionary new
+				              at: 'id' put: UUID new asString;
+				              at: 'library' put: '';
+				              at: 'function' put: '';
+				              at: 'line' put: (Dictionary new
+						               at: 'start' put: (self startLineNumber: import);
+						               at: 'end' put: (self endLineNumber: import);
+						               yourself);
+				              at: 'cursor' put: (Dictionary new
+					               at: 'start' put: import startPos;
+					               at: 'end' put: import endPos;
+					               yourself);
+				              at: 'source' put: import sourceCode;
+				              at: 'step_name' put: 'Library Loading';
+				              yourself ].
 
-	jsonCalls := calls asCollection collect: [ :call | 
-        Dictionary new
-            at: 'id'           put: UUID new asString; 
-            at: 'library'      put: '';
-            at: 'function'     put: call callee name ;
-				at: 'line' put: (Dictionary new at: 'start' put: (self startLineNumber: call); at: 'end' put: (self endLineNumber: call); yourself);
-				at: 'cursor' put: (Dictionary new at: 'start' put: call startPos; at: 'end' put: call endPos; yourself);
-            at: 'source'       put: call sourceCode;
-            at: 'step_name'    put: '';
-            yourself ].
+	jsonCalls := calls asCollection collect: [ :call |
+			             Dictionary new
+				             at: 'id' put: UUID new asString;
+				             at: 'library' put: '';
+				             at: 'function' put: call callee name;
+				             at: 'line' put: (Dictionary new
+						              at: 'start' put: (self startLineNumber: call);
+						              at: 'end' put: (self endLineNumber: call);
+						              yourself);
+				             at: 'cursor' put: (Dictionary new
+					              at: 'start' put: call startPos;
+					              at: 'end' put: call endPos;
+					              yourself);
+				             at: 'source' put: call sourceCode;
+				             at: 'step_name' put: '';
+				             yourself ].
 
-	jsonImport addAll: jsonCalls . 
-	jsonImport  sort: [ :first :second | (first at: 'cursor' at: 'start') < (second at: 'cursor' at: 'start') ].
-   importsSousGraphs:= NeoJSONWriter toString: jsonImport "Bouger ça dans la classe serveur"
+	jsonImport addAll: jsonCalls.
+	jsonImport sort: [ :first :second | (first at: 'cursor' at: 'start') < (second at: 'cursor' at: 'start') ].
+	importsSousGraphs := NeoJSONWriter toString: jsonImport "Bouger ça dans la classe serveur"
 ]
 
-{ #category : 'as yet unclassified' }
+{ #category : 'private utils' }
 FastParsingService >> startLineNumber: aFastEntity [ 
 
 	^ aFastEntity sourceText lineNumberCorrespondingToIndex: (aFastEntity startPos)

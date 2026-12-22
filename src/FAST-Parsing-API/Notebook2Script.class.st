@@ -1,3 +1,6 @@
+"
+I convert Jupiter Notebook files (`.ipynb` extension) into python file (`.py` extension).  
+"
 Class {
 	#name : 'Notebook2Script',
 	#superclass : 'Object',
@@ -9,10 +12,11 @@ Class {
 	#package : 'FAST-Parsing-API'
 }
 
-{ #category : 'as yet unclassified' }
+{ #category : 'api' }
 Notebook2Script class >> convertSource: aSource [
+	"Convert the given notebook source code into a python script source code"
 
-^ self new
+	^ self new
 		  source: aSource;
 		  writeFile;
 		  convert;
@@ -21,29 +25,31 @@ Notebook2Script class >> convertSource: aSource [
 
 { #category : 'writing' }
 Notebook2Script >> convert [
-"
-This method use OSSubprocess to convert the notebook to python script
-To use it while developing, change command path to a local venv with jupytext installed
-/Users/mignard/Documents/work/FAST-Parsing-Service/.venv/bin/python
-"
-OSSUnixSubprocess new
-    command: '/usr/local/bin/jupytext';
-    arguments: { '--to'. 'py'. '--output'. '-'. tempFilePath pathString };
-        redirectStdout;
-        redirectStderr;
-        runAndWaitOnExitDo: [ :process :outString :errString |
-            process isSuccess
-                ifTrue: [ source := outString ]
-                ifFalse: [ self error: errString ] ].
-	self deleteFile.
+	"This method use OSSubprocess to convert the notebook to python script. 
+	To use it while developing, change command path to a local venv with jupytext installed"
 
-		  	
-
+	OSSUnixSubprocess new
+		command: '/usr/local/bin/jupytext';
+		arguments: {
+				'--to'.
+				'py'.
+				'--output'.
+				'-'.
+				tempFilePath pathString };
+		redirectStdout;
+		redirectStderr;
+		runAndWaitOnExitDo: [ :process :outString :errString |
+				process isSuccess
+					ifTrue: [ source := outString ]
+					ifFalse: [ self error: errString ] ].
+	self deleteFile
 ]
 
 { #category : 'writing' }
-Notebook2Script >> deleteFile [ 
-	tempFilePath ensureDelete. 
+Notebook2Script >> deleteFile [
+	"Deletes the temporary file"
+
+	tempFilePath ensureDelete
 ]
 
 { #category : 'accessing' }
@@ -60,10 +66,9 @@ Notebook2Script >> source: aSource [
 
 { #category : 'writing' }
 Notebook2Script >> writeFile [
-	tempFilePath := FileLocator temp / (UUID new asString, '.ipynb').
+	"Writes source code in a temporary file"
 
-   tempFilePath writeStreamDo: [ :stream | 
-        stream nextPutAll: source ].
+	tempFilePath := FileLocator temp / (UUID new asString , '.ipynb').
 
-
+	tempFilePath writeStreamDo: [ :stream | stream nextPutAll: source ]
 ]

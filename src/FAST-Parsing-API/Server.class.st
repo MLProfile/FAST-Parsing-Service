@@ -2,6 +2,7 @@
 # Routes 
 
 - url:1701/parse
+- url:1701/parse/full
 
 # Usage 
 
@@ -55,65 +56,56 @@ Server >> dispatcher: anObject [
 	dispatcher := anObject
 ]
 
-{ #category : 'as yet unclassified' }
+{ #category : 'public' }
 Server >> handleParseFullRequest: aRequest [
-	| postData dict nbSourceCode |
 
+	| postData dict nbSourceCode |
 	postData := aRequest entity contents.
 	dict := (NeoJSONReader on: postData readStream) next.
 
-	sourceFileType := dict at:'source_type' ifAbsent: [ sourceFileType := 'script' ].
+	sourceFileType := dict at: 'source_type' ifAbsent: [ sourceFileType := 'script' ].
 
 	"Should handle ifAbsent"
-	nbSourceCode := dict
-		        at: 'source'
-		        ifAbsent: [
-		        ^ Error new signal: 'notebook source is missing in the request' ].
+	nbSourceCode := dict at: 'source' ifAbsent: [ ^ Error new signal: 'notebook source is missing in the request' ].
 
 
-	^ FastParsingService
-		  parseFromSource: nbSourceCode Type: sourceFileType.
+	^ FastParsingService parseFromSource: nbSourceCode fileType: sourceFileType
 ]
 
 { #category : 'public' }
 Server >> handleParseRequest: aRequest [
+	"Handles the /parse request and returns invocations (calls and imports)"
 
 	| postData dict nbSourceCode |
 	postData := aRequest entity contents.
 	dict := (NeoJSONReader on: postData readStream) next.
 
-	sourceFileType := dict at:'source_type' ifAbsent: [ sourceFileType := 'script' ].
-	
+	sourceFileType := dict at: 'source_type' ifAbsent: [ sourceFileType := 'script' ].
+
 	"Should handle ifAbsent"
-	nbSourceCode := dict
-		        at: 'source'
-		        ifAbsent: [
-		        ^ Error new signal: 'notebook source is missing in the request' ].
+	nbSourceCode := dict at: 'source' ifAbsent: [ ^ Error new signal: 'notebook source is missing in the request' ].
 
 
-	^ FastParsingService
-		  parseInvocationFromSource: nbSourceCode Type: sourceFileType 
+	^ FastParsingService parseInvocationFromSource: nbSourceCode fileType: sourceFileType
 ]
 
-{ #category : 'as yet unclassified' }
+{ #category : 'initialization' }
 Server >> registerRoutes [
+	"Registers the API's routes"
 
 	dispatcher := ZnDispatcherDelegate new.
 	dispatcher map: '/parse' to: [ :request :response |
 			| res |
 			res := self handleParseRequest: request.
 			response
-				entity:
-					(ZnEntity json:
-							 res importsSousGraphs); "This should return json sous grpahs"
-				yourself ].
-		dispatcher map: '/parse/full' to: [ :request :response |
+				entity: (ZnEntity json: res importsSousGraphs);
+				"This should return json sous grpahs"yourself ].
+	dispatcher map: '/parse/full' to: [ :request :response |
 			| res |
 			res := self handleParseFullRequest: request.
 			response
-				entity: (ZnEntity with:
-							 res jsonModel type: ZnMimeType applicationJson); 
-				yourself ].
+				entity: (ZnEntity with: res jsonModel type: ZnMimeType applicationJson);
+				yourself ]
 ]
 
 { #category : 'accessing' }
